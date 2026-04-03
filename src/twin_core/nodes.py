@@ -67,14 +67,10 @@ class Supplier(NetworkNode):
 
     production_lead_time_days: int = 1
 
-    def place_order(self, quantity: float, day: int, route: RouteLike) -> None:
-        """
-        Schedule a shipment via the given outbound route.
-        Infinite supply assumption means no inventory constraint here.
-        """
+    def place_order(self, quantity: float, day: int, route: RouteLike) -> bool:
         if quantity <= 0:
-            return
-        route.ship(quantity=quantity, day=day)
+            return False
+        return route.ship(quantity=quantity, day=day)
 
 
 @dataclass
@@ -108,12 +104,16 @@ class Warehouse(NetworkNode):
         if projected_inventory < self.reorder_point_s:
             target_order = max(self.order_up_to_S - projected_inventory, 0.0)
             if target_order > 0:
-                self.upstream_supplier.place_order(
+                # ONLY register inbound if the supplier successfully shipped it
+                shipment_successful = self.upstream_supplier.place_order(
                     quantity=target_order,
                     day=day,
                     route=self.upstream_route,
                 )
-                self.register_inbound(target_order)
+                if shipment_successful:
+                    self.register_inbound(target_order)
+
+    
 
 
 @dataclass

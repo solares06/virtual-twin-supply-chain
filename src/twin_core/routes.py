@@ -35,17 +35,16 @@ class TransitRoute:
     def current_lead_time(self) -> int:
         return max(self.standard_lead_time_days + self.extra_delay_days, 0)
 
-    def ship(self, quantity: float, day: int) -> None:
+    def ship(self, quantity: float, day: int) -> bool:
         if quantity <= 0:
-            return
+            return False
         if self.status == "blocked" and self.blocked_until_day is not None and day < self.blocked_until_day:
             # Cannot ship while blocked.
-            return
+            return False 
+        
         eta = day + self.current_lead_time()
         self.in_transit_shipments.append(InTransitShipment(quantity=quantity, eta_day=eta))
-        # If the destination is a warehouse, let it know about inbound.
-        if isinstance(self.destination, Warehouse):
-            self.destination.register_inbound(quantity)
+        return True
 
     def advance_day(self, day: int) -> float:
         """
@@ -70,6 +69,8 @@ class TransitRoute:
             self.blocked_until_day = None
 
         return delivered_total
+    
+    
 
     def apply_shock(
         self,

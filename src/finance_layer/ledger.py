@@ -51,9 +51,11 @@ class FinancialLedger:
         # Routes: per-unit transit cost for deliveries today
         for route in engine_state.routes.values():
             if isinstance(route, TransitRoute):
-                # Approximate: units delivered today * per-unit cost * shock multiplier
-                # We do not have per-day shipped stats, so reuse advance_day output stored on engine_state if present.
-                pass
+                # Calculate the cost of shipments that physically arrived today
+                for shipment in route.in_transit_shipments:
+                    if shipment.eta_day == day:
+                        # Apply the cost multiplier caused by macro-shocks
+                        transit_cost += shipment.quantity * route.transit_cost_per_unit * route.cost_multiplier
 
         total_costs = holding_cost + stockout_penalty + operating_cost + transit_cost
         profit_today = revenue - total_costs
