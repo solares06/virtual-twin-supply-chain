@@ -66,7 +66,10 @@ class TransitRoute:
             self.status = "active"
             self.extra_delay_days = 0
             self.cost_multiplier = 1.0
-            self.blocked_until_day = None
+        # Reset non-blocking daily shocks
+        elif self.status != "blocked":
+            self.extra_delay_days = 0
+            self.cost_multiplier = 1.0
 
         return delivered_total
     

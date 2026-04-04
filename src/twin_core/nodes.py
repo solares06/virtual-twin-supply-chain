@@ -113,6 +113,11 @@ class Warehouse(NetworkNode):
                 if shipment_successful:
                     self.register_inbound(target_order)
 
+    def receive_goods(self, quantity: float, day: int) -> None:
+        super().receive_goods(quantity, day)
+        if quantity > 0:
+            # Remove the arrived goods from the "expected" pipeline
+            self.expected_inbound = max(0.0, self.expected_inbound - quantity)
     
 
 

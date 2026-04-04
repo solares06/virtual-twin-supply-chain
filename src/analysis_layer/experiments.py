@@ -94,6 +94,7 @@ def compute_efficient_frontier(
             engine.initialize_linear_chain()
             warehouse = engine.nodes["warehouse_1"]
             warehouse.reorder_point_s = float(s)
+            warehouse.order_up_to_S = float(s) + 500.0
             engine.ledger = FinancialLedger()
             summary = engine.run_single_path(days=days)
             pnl[i] = summary.get("pnl_net_profit", 0.0)
