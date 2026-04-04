@@ -75,28 +75,24 @@ class Supplier(NetworkNode):
 
 @dataclass
 class Warehouse(NetworkNode):
-    """
-    Warehouse with (s, S) inventory control policy.
-    """
-
+    """Warehouse with (s, S) inventory control policy."""
     reorder_point_s: float = 0.0
     order_up_to_S: float = 0.0
     upstream_supplier: Optional[Supplier] = None
     upstream_route: Optional[RouteLike] = None
     expected_inbound: float = 0.0
 
+    def receive_goods(self, quantity: float, day: int) -> None:
+        """Decrement expected pipeline when physical goods arrive."""
+        super().receive_goods(quantity, day)
+        if quantity > 0:
+            self.expected_inbound = max(0.0, self.expected_inbound - quantity)
+
     def register_inbound(self, quantity: float) -> None:
-        """
-        Track inbound quantity to approximate projected inventory.
-        """
         if quantity > 0:
             self.expected_inbound += quantity
 
     def step(self, day: int) -> None:
-        """
-        Apply the (s, S) policy:
-        If on-hand + expected inbound < s, order up to S from upstream.
-        """
         if self.upstream_supplier is None or self.upstream_route is None:
             return
 
@@ -104,7 +100,6 @@ class Warehouse(NetworkNode):
         if projected_inventory < self.reorder_point_s:
             target_order = max(self.order_up_to_S - projected_inventory, 0.0)
             if target_order > 0:
-                # ONLY register inbound if the supplier successfully shipped it
                 shipment_successful = self.upstream_supplier.place_order(
                     quantity=target_order,
                     day=day,
@@ -113,32 +108,29 @@ class Warehouse(NetworkNode):
                 if shipment_successful:
                     self.register_inbound(target_order)
 
-    def receive_goods(self, quantity: float, day: int) -> None:
-        super().receive_goods(quantity, day)
-        if quantity > 0:
-            # Remove the arrived goods from the "expected" pipeline
-            self.expected_inbound = max(0.0, self.expected_inbound - quantity)
-    
-
 
 @dataclass
 class Retailer(NetworkNode):
-    """
-    Retailer facing stochastic external demand.
-    """
-
+    """Retailer facing stochastic external demand."""
     daily_demand_mean: float = 100.0
     lost_sales_penalty_per_unit: float = 0.0
     last_sold: float = field(default=0.0, init=False)
     last_lost_sales: float = field(default=0.0, init=False)
+    
+    # New relationships for pulling inventory
+    upstream_node: Optional[NetworkNode] = None
+    upstream_route: Optional[RouteLike] = None
+    order_up_to: float = 300.0
+    expected_inbound: float = 0.0
+
+    def receive_goods(self, quantity: float, day: int) -> None:
+        """Decrement expected pipeline when physical goods arrive."""
+        super().receive_goods(quantity, day)
+        if quantity > 0:
+            self.expected_inbound = max(0.0, self.expected_inbound - quantity)
 
     def sample_demand(self, day: int, rng) -> float:
-        """
-        Draw daily demand from a simple distribution.
-        Default: Poisson-like using normal approximation with truncation at 0.
-        """
         import numpy as np
-
         demand = rng.normal(loc=self.daily_demand_mean, scale=max(self.daily_demand_mean ** 0.5, 1.0))
         return float(max(demand, 0.0))
 
@@ -147,4 +139,15 @@ class Retailer(NetworkNode):
         sold, lost = self.process_demand(demand=demand, day=day)
         self.last_sold = sold
         self.last_lost_sales = lost
-
+        
+        # Order from Warehouse
+        if self.upstream_node is not None and self.upstream_route is not None:
+            projected = self.inventory_level + self.expected_inbound
+            order_qty = max(self.order_up_to - projected, 0.0)
+            
+            if order_qty > 0:
+                sold_to_retailer, _ = self.upstream_node.process_demand(order_qty, day)
+                if sold_to_retailer > 0:
+                    success = self.upstream_route.ship(sold_to_retailer, day)
+                    if success:
+                        self.expected_inbound += sold_to_retailer

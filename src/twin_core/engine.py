@@ -71,6 +71,10 @@ class SimulationEngine:
         warehouse.upstream_supplier = supplier
         warehouse.upstream_route = route_sw
 
+        # THIS IS FOR RETAILER
+        retailer.upstream_node = warehouse
+        retailer.upstream_route = route_wr
+
         self.nodes = {
             supplier.node_id: supplier,
             warehouse.node_id: warehouse,

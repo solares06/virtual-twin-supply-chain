@@ -47,10 +47,7 @@ class TransitRoute:
         return True
 
     def advance_day(self, day: int) -> float:
-        """
-        Move shipments that have reached ETA to the destination.
-        Returns the total quantity delivered on this route today.
-        """
+        """Move shipments that have reached ETA to the destination."""
         delivered_total = 0.0
         remaining: list[InTransitShipment] = []
         for shipment in self.in_transit_shipments:
@@ -66,7 +63,8 @@ class TransitRoute:
             self.status = "active"
             self.extra_delay_days = 0
             self.cost_multiplier = 1.0
-        # Reset non-blocking daily shocks
+            self.blocked_until_day = None
+        # ---> ADD THIS ELIF BLOCK TO CLEAR DAILY SHOCKS <---
         elif self.status != "blocked":
             self.extra_delay_days = 0
             self.cost_multiplier = 1.0
