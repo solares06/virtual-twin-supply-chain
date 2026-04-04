@@ -6,7 +6,8 @@ from typing import Dict, Tuple
 import numpy as np
 
 from twin_core.engine import SimulationEngine
-from quant_layer.shock_injector import SimpleShockInjector
+# FIXED IMPORT: We use RuleBasedShockInjector now!
+from quant_layer.shock_injector import RuleBasedShockInjector
 from finance_layer.risk_metrics import RiskMetrics
 
 
@@ -30,14 +31,18 @@ def build_engine_for_scenario(config: ScenarioConfig, seed: int = 42) -> Simulat
     warehouse.reorder_point_s = config.warehouse_s
     warehouse.order_up_to_S = config.warehouse_S
 
-    # Simple dual-sourcing placeholder: in a full implementation we would add
-    # a second supplier/route and split orders. Here we just tweak lead time.
+    # Simple dual-sourcing placeholder: tweak lead time.
     if config.dual_sourcing:
         route_sw = engine.routes["route_supplier_to_warehouse"]
         route_sw.standard_lead_time_days = max(route_sw.standard_lead_time_days - 3, 1)
 
-    # Attach basic shock injector (could be swapped for MLShockInjector)
-    engine.shock_injector = SimpleShockInjector(seed=seed)
+    # Attach the Black Swan shocks so we can see the Resilience Premium!
+    engine.shock_injector = RuleBasedShockInjector(
+        port_closure_prob_per_day=0.05, 
+        delay_days_if_shocked=14,       
+        cost_multiplier_if_shocked=5.0, 
+        seed=seed
+    )
     return engine
 
 
@@ -93,8 +98,14 @@ def compute_efficient_frontier(
             engine = SimulationEngine(time_horizon_days=days, seed=engine_seed)
             engine.initialize_linear_chain()
             warehouse = engine.nodes["warehouse_1"]
+
+            warehouse.upstream_supplier = engine.nodes["supplier_1"]
+            warehouse.upstream_route = engine.routes["route_supplier_to_warehouse"]
+            
+            # Use the properly scaling S logic we built earlier
             warehouse.reorder_point_s = float(s)
             warehouse.order_up_to_S = float(s) + 500.0
+            
             engine.ledger = FinancialLedger()
             summary = engine.run_single_path(days=days)
             pnl[i] = summary.get("pnl_net_profit", 0.0)
@@ -106,4 +117,3 @@ def compute_efficient_frontier(
         opvar.append(metrics["var"])
 
     return np.array(working_capital), np.array(opvar)
-

@@ -24,8 +24,8 @@ def main() -> None:
     engine = SimulationEngine(time_horizon_days=args.days, seed=args.seed)
     engine.initialize_linear_chain()
     
-    # ADD THIS LINE: Unleash the macro-shocks
-    # ADD THIS LINE: Unleash the Black Swan events
+
+    # Unleash the Black Swan events
     engine.shock_injector = RuleBasedShockInjector(
         port_closure_prob_per_day=0.05,  # 5% chance of disruption EVERY day
         delay_days_if_shocked=14,        # 2 full weeks of blocked inventory per shock!

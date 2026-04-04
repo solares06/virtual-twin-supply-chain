@@ -64,7 +64,6 @@ class TransitRoute:
             self.extra_delay_days = 0
             self.cost_multiplier = 1.0
             self.blocked_until_day = None
-        # ---> ADD THIS ELIF BLOCK TO CLEAR DAILY SHOCKS <---
         elif self.status != "blocked":
             self.extra_delay_days = 0
             self.cost_multiplier = 1.0

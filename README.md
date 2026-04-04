@@ -45,6 +45,14 @@ Spins up thousands of parallel simulation paths to calculate the 99% Value at Ri
 PYTHONPATH=src python scripts/run_monte_carlo.py --days 365 --paths 1000
 ```
 
+**3. Generate the Resilience Premium Distribution Plot:**
+Runs a comparative Monte Carlo experiment to visualize the financial advantage of a resilient network vs. a lean network under heavy macro-shocks.
+
+```bash
+PYTHONPATH=src python scripts/run_experiments.py
+```
+
+
 ## 📊 Strategic Research & Application
 This repository is engineered to bridge the gap between heavy operations research and corporate finance. By solving the "Newsvendor Problem" at a multi-echelon scale under extreme stochastic uncertainty, this engine demonstrates how machine learning can prescribe actionable capital allocation strategies for resilient network design.
 
